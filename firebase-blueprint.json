@@ -1,0 +1,42 @@
+{
+  "entities": {
+    "Character": {
+      "title": "Character",
+      "description": "A saved anime character with base64 image data.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "userId": { "type": "string" },
+        "name": { "type": "string" },
+        "imageData": { "type": "string", "description": "Base64 encoded image data" },
+        "traits": { "type": "string" },
+        "originalPrompt": { "type": "string" },
+        "createdAt": { "type": "number" }
+      },
+      "required": ["id", "userId", "name", "imageData", "traits", "createdAt"]
+    },
+    "Scene": {
+      "title": "Scene",
+      "description": "A generated scene with base64 image data.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "userId": { "type": "string" },
+        "imageData": { "type": "string", "description": "Base64 encoded image data" },
+        "prompt": { "type": "string" },
+        "createdAt": { "type": "number" }
+      },
+      "required": ["id", "userId", "imageData", "prompt", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/characters/{characterId}": {
+      "schema": "Character",
+      "description": "Collection of saved characters."
+    },
+    "/scenes/{sceneId}": {
+      "schema": "Scene",
+      "description": "Collection of generated scenes."
+    }
+  }
+}

@@ -1,0 +1,111 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // ===============================================================
+    // Assumed Data Model
+    // ===============================================================
+    //
+    // Collection: characters
+    // Document ID: characterId
+    // Fields:
+    //   - id: string (required)
+    //   - userId: string (required)
+    //   - name: string (required, size < 100)
+    //   - imageData: string (required, size < 1,000,000)
+    //   - traits: string (required, size < 5000)
+    //   - originalPrompt: string (optional, size < 5000)
+    //   - createdAt: number (required)
+    //
+    // Collection: scenes
+    // Document ID: sceneId
+    // Fields:
+    //   - id: string (required)
+    //   - userId: string (required)
+    //   - imageData: string (required, size < 1,000,000)
+    //   - prompt: string (required, size < 5000)
+    //   - createdAt: number (required)
+    //
+    // ===============================================================
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+    
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isAuthenticated() &&
+        (get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin' ||
+          (request.auth.token.email == "abhang3or5@gmail.com" && request.auth.token.email_verified == true));
+    }
+
+    function hasRequiredFields(fields) {
+      return request.resource.data.keys().hasAll(fields);
+    }
+
+    function hasOnlyAllowedFields(fields) {
+      return request.resource.data.keys().hasOnly(fields);
+    }
+
+    function isValidCharacter(data) {
+      return data.id is string &&
+             data.userId is string &&
+             data.name is string && data.name.size() > 0 && data.name.size() < 100 &&
+             data.imageData is string && data.imageData.size() < 1000000 &&
+             data.traits is string && data.traits.size() < 5000 &&
+             (!('originalPrompt' in data) || (data.originalPrompt is string && data.originalPrompt.size() < 5000)) &&
+             data.createdAt is number;
+    }
+
+    function isValidScene(data) {
+      return data.id is string &&
+             data.userId is string &&
+             data.imageData is string && data.imageData.size() < 1000000 &&
+             data.prompt is string && data.prompt.size() < 5000 &&
+             data.createdAt is number;
+    }
+
+    // ===============================================================
+    // Rules
+    // ===============================================================
+
+    match /characters/{characterId} {
+      allow read: if isOwner(resource.data.userId) || isAdmin();
+      allow create: if isAuthenticated() && 
+                      hasRequiredFields(['id', 'userId', 'name', 'imageData', 'traits', 'createdAt']) &&
+                      hasOnlyAllowedFields(['id', 'userId', 'name', 'imageData', 'traits', 'originalPrompt', 'createdAt']) &&
+                      isValidCharacter(request.resource.data) &&
+                      request.resource.data.userId == request.auth.uid;
+      allow update: if isOwner(resource.data.userId) && 
+                      isValidCharacter(request.resource.data) &&
+                      request.resource.data.userId == resource.data.userId &&
+                      request.resource.data.id == resource.data.id;
+      allow delete: if isOwner(resource.data.userId) || isAdmin();
+    }
+
+    match /scenes/{sceneId} {
+      allow read: if isOwner(resource.data.userId) || isAdmin();
+      allow create: if isAuthenticated() && 
+                      hasRequiredFields(['id', 'userId', 'imageData', 'prompt', 'createdAt']) &&
+                      hasOnlyAllowedFields(['id', 'userId', 'imageData', 'prompt', 'createdAt']) &&
+                      isValidScene(request.resource.data) &&
+                      request.resource.data.userId == request.auth.uid;
+      allow update: if isOwner(resource.data.userId) && 
+                      isValidScene(request.resource.data) &&
+                      request.resource.data.userId == resource.data.userId &&
+                      request.resource.data.id == resource.data.id;
+      allow delete: if isOwner(resource.data.userId) || isAdmin();
+    }
+
+    match /users/{userId} {
+      allow read: if isOwner(userId) || isAdmin();
+      allow write: if isAdmin();
+    }
+  }
+}
